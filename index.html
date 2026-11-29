@@ -252,6 +252,22 @@ function saveLoopBounds(start, end, mode = playbackMode) {
   localStorage.setItem('playbackMode', mode);
 }
 
+function resetRangeInputsToFullList() {
+  const startInput = document.getElementById('rangeStart');
+  const endInput = document.getElementById('rangeEnd');
+  const max = Math.max(1, sentences.length || 1);
+  if (startInput) {
+    startInput.max = String(max);
+    startInput.value = '1';
+  }
+  if (endInput) {
+    endInput.dataset.auto = 'true';
+    endInput.max = String(max);
+    endInput.value = String(max);
+  }
+  persistSettings();
+}
+
 function getRangeBoundsFromInputs() {
   let start = parseInt(document.getElementById('rangeStart').value, 10);
   let end = parseInt(document.getElementById('rangeEnd').value, 10);
@@ -310,9 +326,11 @@ function save(shouldRender = true) {
 }
 
 function updateRangeEndDefault() {
+  const startInput = document.getElementById('rangeStart');
   const endInput = document.getElementById('rangeEnd');
-  if (!endInput) return;
   const max = Math.max(1, sentences.length || 1);
+  if (startInput) startInput.max = String(max);
+  if (!endInput) return;
   endInput.max = String(max);
   if (endInput.dataset.auto === 'false') {
     const currentVal = parseInt(endInput.value, 10);
@@ -713,7 +731,6 @@ async function playSequence(loopStartIdx, loopEndIdx, loop = true, initialStartI
       saveLastPlayed(i);
     }
     if (!loop || stopRequested || myGeneration !== playbackGeneration) break;
-    // Subsequent loop passes always start from safeLoopStart
     passStart = safeLoopStart;
   }
 
@@ -733,7 +750,6 @@ async function playSequence(loopStartIdx, loopEndIdx, loop = true, initialStartI
 }
 
 function playOne(idx) {
-  // Play a single sentence once without overwriting the user's saved range loop bounds
   playSequence(idx, idx, false, idx, true);
 }
 
@@ -779,6 +795,7 @@ document.getElementById('saveBtn').addEventListener('click', addSentence);
 document.getElementById('playAllBtn').addEventListener('click', () => {
   unlockSpeech();
   if (!sentences.length) return;
+  resetRangeInputsToFullList();
   saveLoopBounds(0, sentences.length - 1, 'all');
   playSequence(0, sentences.length - 1, true, 0, true);
 });
@@ -824,8 +841,6 @@ document.getElementById('resumeBtn').addEventListener('click', () => {
     }
   }
 
-  // If stopped mid-sentence (currentIndex is within [loopStart, loopEnd]), resume from currentIndex;
-  // otherwise advance from lastPlayedIndex within [loopStart, loopEnd]
   let nextIdx;
   if (currentIndex >= loopStart && currentIndex <= loopEnd) {
     nextIdx = currentIndex;
@@ -886,9 +901,8 @@ document.getElementById('importFile').addEventListener('change', (e) => {
         saveLastPlayed(-1);
         saveLoopBounds(0, data.length - 1, 'all');
         currentIndex = -1;
-        document.getElementById('rangeEnd').dataset.auto = 'true';
         save(true);
-        updateRangeEndDefault();
+        resetRangeInputsToFullList();
         updateFilenameDisplay();
         updateCurrentDisplay();
         setStatus('Imported ' + data.length + ' sentences from ' + importedFilename + '.');
@@ -913,9 +927,8 @@ document.getElementById('clearBtn').addEventListener('click', () => {
     saveLastPlayed(-1);
     saveLoopBounds(0, -1, 'all');
     currentIndex = -1;
-    document.getElementById('rangeEnd').dataset.auto = 'true';
     save(true);
-    updateRangeEndDefault();
+    resetRangeInputsToFullList();
     updateFilenameDisplay();
     updateCurrentDisplay();
     setStatus('All sentences cleared.');
